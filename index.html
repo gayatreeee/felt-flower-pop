@@ -2,619 +2,988 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Felt Flower Pop — a wool-felt popcorn garden</title>
-<meta name="description" content="Click the white felt flowers to make them pop like popcorn — keep going and they burst out of the frame. A cozy needle-felted 3D toy.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌸</text></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Felt Flower Pop — wool-felt flowers that pop like popcorn</title>
+<meta name="description" content="Pop the white felt buds and watch a box of fuzzy wool flowers bloom like popcorn, until they burst out of the frame. A tiny interactive 3D toy.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌼</text></svg>">
 <style>
-  :root { --ink:#5F619F; }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html,body { height:100%; }
-  body {
-    background:#ffffff; overflow:hidden;
-    font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Comic Sans MS", system-ui, sans-serif;
-    color:var(--ink);
+  :root{ --ink:#3B2F5C; --pink:#F57EC0; --line:#EFE9F6; }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ height:100%; background:#fff; }
+  body{ overflow:hidden; color:var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-tap-highlight-color: transparent; }
+  #scene{ position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:default; }
+  #scene.can-pop{ cursor:pointer; }
+
+  .hud{ position:fixed; z-index:10; top:max(14px, env(safe-area-inset-top)); left:max(14px, env(safe-area-inset-left));
+        right:max(14px, env(safe-area-inset-right)); display:flex; gap:8px; align-items:center; flex-wrap:wrap; pointer-events:none; }
+  .chip{ pointer-events:auto; background:#fff; border:2px solid var(--line); border-radius:999px; padding:8px 14px;
+         font:700 14px/1 inherit; font-family:inherit; color:var(--ink); box-shadow:0 4px 14px rgba(59,47,92,.08);
+         display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  .count b{ font-variant-numeric: tabular-nums; }
+  .count .bar{ width:54px; height:8px; border-radius:99px; background:#F4EEF9; overflow:hidden; }
+  .count .bar i{ display:block; height:100%; width:0%; border-radius:99px;
+                 background:linear-gradient(90deg,#F9B233,#F2602F,#F57EC0,#A98BEA); transition:width .35s cubic-bezier(.3,1.5,.6,1); }
+  .spacer{ flex:1; }
+  button.chip{ cursor:pointer; transition:transform .15s cubic-bezier(.3,1.6,.6,1), background .15s; }
+  button.chip:hover{ background:#FBF7FF; }
+  button.chip:active{ transform:scale(.93); }
+  button.chip[aria-pressed="true"]{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  button:focus-visible{ outline:3px solid var(--ink); outline-offset:3px; }
+
+  #hint{ position:fixed; z-index:10; left:50%; bottom:max(22px, env(safe-area-inset-bottom)); transform:translateX(-50%);
+         background:#fff; border:2px solid var(--line); border-radius:999px; padding:10px 18px; font-weight:800; font-size:15px;
+         box-shadow:0 6px 20px rgba(59,47,92,.10); transition:opacity .9s ease, transform .9s ease; pointer-events:none; white-space:nowrap; }
+  #hint.gone{ opacity:0; transform:translate(-50%, 8px); }
+  @media (prefers-reduced-motion: no-preference){
+    #hint:not(.gone){ animation: nudge 2.4s ease-in-out infinite; }
+    @keyframes nudge{ 0%,100%{ transform:translate(-50%,0) } 50%{ transform:translate(-50%,-4px) } }
   }
-  #scene { position:fixed; inset:0; display:block; touch-action:none; }
-  .ui { position:fixed; z-index:10; user-select:none; -webkit-user-select:none; }
-  #hud { top:max(12px, env(safe-area-inset-top)); left:14px; display:flex; gap:8px; align-items:center; }
-  .chip {
-    background:#fff; border:2px solid #ECE9F5; border-radius:999px;
-    padding:7px 14px; font-size:14px; font-weight:700; color:var(--ink);
-    box-shadow:0 3px 10px rgba(95,97,159,.10);
-  }
-  button.chip { cursor:pointer; transition:transform .15s ease, background .15s ease; }
-  button.chip:hover { background:#F4F2FB; }
-  button.chip:active { transform:scale(.94); }
-  button.chip[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
-  #hint {
-    left:50%; bottom:max(22px, env(safe-area-inset-bottom)); transform:translateX(-50%);
-    background:#fff; border:2px solid #ECE9F5; border-radius:999px; padding:9px 18px;
-    font-size:15px; font-weight:700; box-shadow:0 4px 14px rgba(95,97,159,.12);
-    transition:opacity .8s ease; white-space:nowrap; pointer-events:none;
-  }
-  #hint.gone { opacity:0; }
-  /* keyboard access: visually hidden buttons, one per flower */
-  #kbd { position:fixed; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  #kbd button { position:absolute; width:1px; height:1px; border:0; }
-  #focusRing {
-    position:fixed; width:64px; height:64px; border-radius:50%;
-    border:3px solid var(--ink); outline:3px solid #fff; pointer-events:none;
-    display:none; z-index:9; transform:translate(-50%,-50%);
-    box-shadow:0 0 0 3px rgba(95,97,159,.25);
-  }
-  button:focus-visible { outline:3px solid var(--ink); }
-  #fallback {
-    position:fixed; inset:0; display:none; place-items:center; text-align:center;
-    padding:32px; background:#fff; z-index:50; font-size:17px; line-height:1.6;
-  }
-  @media (max-width:420px){ .chip{ padding:6px 11px; font-size:12.5px; } #hint{ font-size:13px; } }
+
+  /* keyboard access: one visually-hidden button per white bud */
+  .sr{ position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+  #focusRing{ position:fixed; z-index:9; pointer-events:none; display:none; border-radius:50%;
+              border:3px solid var(--ink); box-shadow:0 0 0 3px #fff, 0 0 0 7px rgba(245,126,192,.45); transform:translate(-50%,-50%); }
+
+  #fallback{ position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:32px; background:#fff;
+             z-index:50; font-size:17px; line-height:1.6; }
+  @media (max-width:420px){ .chip{ padding:7px 11px; font-size:12.5px; } .count .bar{ width:38px; } #hint{ font-size:13.5px; } }
 </style>
 </head>
 <body>
+<canvas id="scene" role="img" aria-label="A white shadow-box frame packed with fuzzy wool-felt flowers and white felt buds."></canvas>
 
-<canvas id="scene" aria-label="A white shadow-box frame filled with felt flowers. Click a flower to pop it." role="img"></canvas>
+<div id="kbd" role="group" aria-label="White felt buds. Press Enter or Space to pop one."></div>
 
-<div id="hud" class="ui">
-  <span class="chip" id="counter" aria-live="polite">🌼 0 pops</span>
+<div class="hud">
+  <span class="chip count" id="counter"><span aria-hidden="true">🌼</span><b id="countNum">0</b>&nbsp;pops <span class="bar" aria-hidden="true"><i id="bar"></i></span></span>
+  <span class="spacer"></span>
+  <button class="chip" id="sound" type="button" aria-pressed="false">🔇 Sound</button>
   <button class="chip" id="reset" type="button">↺ Reset</button>
-  <button class="chip" id="sound" type="button" aria-pressed="false" title="Pop sound (off by default)">🔇 Sound</button>
 </div>
-<div id="hint" class="ui">🌸 Click the flowers</div>
-<div id="kbd" role="group" aria-label="Felt flowers — press Enter or Space to pop"></div>
+<div id="hint">🌸 Click the flowers</div>
 <div id="focusRing" aria-hidden="true"></div>
-<div id="fallback"><p>🌸 This little felt garden needs WebGL,<br>which your browser couldn't start.<br>Try a recent Chrome, Safari, Firefox or Edge.</p></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="fallback"><p id="fallbackMsg">🌸 This felt garden needs WebGL 2, which this browser couldn't start.<br>Try a recent Chrome, Safari, Firefox or Edge.</p></div>
+<noscript><p style="padding:40px;text-align:center">🌸 Turn on JavaScript to pop the felt flowers.</p></noscript>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* ============================================================
-   TWEAK ME — everything fun lives up here
-   ============================================================ */
-const PALETTE = {                      // from the moodboard's "color palette" painting
-  feltWhite : 0xF6F3EC,                // the clickable white flowers
-  periwinkle: 0x8E96CC,
-  lavender  : 0xB7A6D9,
-  deepViolet: 0x5F619F,
-  blushPink : 0xE9AECB,
-  butter    : 0xF3CF6E,                // flower centers
-  leafGreen : 0x9DB87A,                // leaves + stems
+  // if the 3D library can't load (offline / blocked CDN), say so instead of showing a blank page
+  setTimeout(function(){ if(!window.__feltReady){ var f=document.getElementById('fallback');
+    if(f.style.display!=='grid'){ document.getElementById('fallbackMsg').innerHTML='🌸 The 3D library didn\'t load.<br>Check your connection and refresh.'; f.style.display='grid'; } } }, 12000);
+</script>
+
+<script type="module">
+/* ==================================================================
+   TWEAK ME
+   ================================================================== */
+const PALETTE = {               // pulled from the moodboard: reel "layout" + felt refs
+  white    : '#FBF8F3',         // felt white (the buds you click)
+  pink     : '#F57EC0',         // bubblegum pink
+  vermilion: '#F2602F',         // vermilion orange
+  marigold : '#F9B233',         // marigold (centers)
+  lime     : '#8CC640',         // lime green (flowers + leaves)
+  lilac    : '#A98BEA',         // lilac purple
+  sky      : '#93BFF0',         // sky blue
 };
-const FLOWER_COUNT    = 10;            // buds at start (8–12 reads best)
-const CLICKS_TO_BURST = 9;             // big spill-over happens on this click
-const POP_MS          = 700;           // length of one popcorn pop
-const FUZZ            = 0.9;           // felt fuzziness: bump strength (0 = smooth)
-const RIM_FUZZ        = 0.33;          // hairy silhouette glow strength
-const FLUFF_PER_POP   = [6, 10];       // min/max fluff balls per pop
-const GROW_PER_CLICK  = 0.045;         // escalation: popped flowers grow per click
-/* ============================================================ */
+const COLOR_MIX       = { white:30, pink:16, vermilion:14, marigold:8, lime:10, lilac:14, sky:8 }; // bed color weights
+const FLOWER_COUNT    = 10;     // clickable white buds at the start
+const BED_COUNT       = 120;    // flowers + buds packed inside the box
+const CLICKS_TO_BURST = 9;      // the big spill-over happens on this click
+const POP_MS          = 700;    // duration of one popcorn pop
+const FUZZ            = 1.0;    // felt fuzz: 0 = smooth clay … 2 = extra hairy
+const FUZZ_SHELLS     = 3;      // fur-shell layers for fuzzy silhouettes (auto 1 on phones)
+const GROW_PER_CLICK  = 0.035;  // escalation: bloomed flowers grow this much per click
+const SPILL_EXTRA     = 14;     // extra flowers that tumble out during the burst
+/* ================================================================== */
 
-(function(){
-  // ---------- WebGL check ----------
-  let renderer;
-  try {
-    const t = document.createElement('canvas');
-    if (!(window.WebGLRenderingContext && (t.getContext('webgl')||t.getContext('experimental-webgl')))) throw 0;
-    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias:true, alpha:false });
-  } catch(e) {
-    document.getElementById('fallback').style.display = 'grid';
-    return;
-  }
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // mobile-friendly cap
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputEncoding = THREE.sRGBEncoding;
+const $ = (id) => document.getElementById(id);
+const canvas = $('scene');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = Math.min(innerWidth, innerHeight) < 600;
+let shellsOn = small ? Math.min(1, FUZZ_SHELLS) : FUZZ_SHELLS;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
+/* ---------- WebGL2 check + graceful fallback ---------- */
+let renderer;
+try {
+  const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, powerPreference:'high-performance' });
+  if (!gl) throw new Error('no webgl2');
+  renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias:true });
+} catch (e) {
+  $('fallback').style.display = 'grid';
+  window.__feltReady = true;
+  throw e;
+}
+window.__feltReady = true;
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  const CAM_Z = 17;
-  camera.position.set(0, 0, CAM_Z);
+let dprCap = small ? 1.75 : 2;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap));
+renderer.toneMapping = THREE.NeutralToneMapping;     // keeps the felt colors saturated
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  // ---------- soft studio light, no harsh speculars ----------
-  scene.add(new THREE.AmbientLight(0xffffff, 0.48));
-  const key = new THREE.DirectionalLight(0xfff6ea, 0.92);
-  key.position.set(5, 8, 10);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 8;
-  key.shadow.camera.left = key.shadow.camera.bottom = -17;
-  key.shadow.camera.right = key.shadow.camera.top = 17;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xeef0ff, 0.35);
-  fill.position.set(-6, -3, 8);
-  scene.add(fill);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ffffff');
 
-  // ---------- procedural felt: fibrous bump texture ----------
-  function feltBumpTexture(){
-    const s = 256, c = document.createElement('canvas'); c.width = c.height = s;
-    const x = c.getContext('2d');
-    x.fillStyle = '#808080'; x.fillRect(0,0,s,s);
-    for (let i=0;i<9000;i++){                       // speckle grain
-      const v = 100 + (Math.random()*110)|0;
-      x.fillStyle = `rgb(${v},${v},${v})`;
-      x.fillRect(Math.random()*s, Math.random()*s, 1.3, 1.3);
-    }
-    x.lineWidth = 1;
-    for (let i=0;i<1400;i++){                       // short tangled fibers
-      const px = Math.random()*s, py = Math.random()*s, a = Math.random()*Math.PI*2, l = 2+Math.random()*5;
-      const v = 95 + (Math.random()*120)|0;
-      x.strokeStyle = `rgba(${v},${v},${v},0.8)`;
-      x.beginPath(); x.moveTo(px,py);
-      x.quadraticCurveTo(px+Math.cos(a+0.6)*l*0.5, py+Math.sin(a+0.6)*l*0.5, px+Math.cos(a)*l, py+Math.sin(a)*l);
-      x.stroke();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }
-  const bumpTex = feltBumpTexture();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
 
-  // felt material: matte + bump + fresnel "hairy rim"
-  function feltMat(hex, jitter=0.05){
-    const col = new THREE.Color(hex);
-    if (jitter) {                                   // handmade per-piece variation
-      const hsl = {}; col.getHSL(hsl);
-      col.setHSL(hsl.h + (Math.random()-0.5)*jitter*0.25,
-                 Math.min(1,Math.max(0,hsl.s + (Math.random()-0.5)*jitter)),
-                 Math.min(1,Math.max(0,hsl.l + (Math.random()-0.5)*jitter)));
-    }
-    const m = new THREE.MeshStandardMaterial({
-      color: col, roughness: 1, metalness: 0,
-      bumpMap: bumpTex, bumpScale: 0.065 * FUZZ,
-    });
-    m.onBeforeCompile = (sh)=>{
-      sh.uniforms.uRim = { value: RIM_FUZZ };
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uRim;')
-        .replace('#include <dithering_fragment>',
-          `float fuzzRim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb*0.72 + vec3(0.62), fuzzRim * uRim);
-           #include <dithering_fragment>`);
-    };
-    return m;
-  }
-
-  // ---------- puffy, imperfect geometry (shared variants) ----------
-  function lumpy(geo, amt){
-    const p = geo.attributes.position;
-    for (let i=0;i<p.count;i++){
-      const n = Math.sin(p.getX(i)*9.1 + p.getY(i)*7.3)*Math.cos(p.getZ(i)*8.2+p.getX(i)*3.7);
-      const k = 1 + n*amt;
-      p.setXYZ(i, p.getX(i)*k, p.getY(i)*k, p.getZ(i)*k);
-    }
-    geo.computeVertexNormals();
-    return geo;
-  }
-  const petalGeos = [0.05,0.075,0.06].map(a => {
-    const g = lumpy(new THREE.SphereGeometry(1, 20, 16), a);
-    g.scale(0.52, 0.72, 0.30);                      // round puffy petal pillow, radial along +Y
-    g.translate(0, 0.62, 0);                        // pivot at flower center
-    return g;
-  });
-  const centerGeo = lumpy(new THREE.SphereGeometry(0.34, 18, 14), 0.06); centerGeo.scale(1,0.78,1);
-  const fluffGeo  = lumpy(new THREE.SphereGeometry(0.11, 10, 8), 0.12);
-  const leafGeo   = (()=>{ const g = lumpy(new THREE.SphereGeometry(1,14,10),0.07);
-                           g.scale(0.22,0.46,0.09); g.translate(0,0.42,0); return g; })();
-  const stitchGeo = THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.018,0.16,3,6)
-                                          : new THREE.CylinderGeometry(0.018,0.018,0.2,6);
-
-  // ---------- the white shadow-box frame ----------
-  const FR = { w: 13.4, h: 9.2, bar: 1.05, depth: 1.5 };   // opening w/h, bar width, depth
-  const frame = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.92, metalness:0 });
-  const innerMat = new THREE.MeshStandardMaterial({ color:0xE9E5F2, roughness:0.95 });
-  function bar(w,h,x,y){
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,FR.depth), frameMat);
-    m.position.set(x,y,0); m.castShadow = m.receiveShadow = true; frame.add(m);
-  }
-  bar(FR.w + FR.bar*2, FR.bar, 0,  FR.h/2 + FR.bar/2);
-  bar(FR.w + FR.bar*2, FR.bar, 0, -FR.h/2 - FR.bar/2);
-  bar(FR.bar, FR.h, -FR.w/2 - FR.bar/2, 0);
-  bar(FR.bar, FR.h,  FR.w/2 + FR.bar/2, 0);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(FR.w, FR.h), innerMat);
-  back.position.z = -FR.depth/2 + 0.02; back.receiveShadow = true; frame.add(back);
-  // inner lip walls so depth reads
-  const lipMat = new THREE.MeshStandardMaterial({ color:0xDCD8E8, roughness:0.95 });
-  [[FR.w,0, FR.h/2,0,-Math.PI/2],[FR.w,0,-FR.h/2,0,Math.PI/2]].forEach(([w,x,y,,rx])=>{
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, FR.depth), lipMat);
-    m.position.set(x,y,0); m.rotation.x = rx; m.receiveShadow = true; frame.add(m);
-  });
-  [[-FR.w/2, Math.PI/2],[FR.w/2, -Math.PI/2]].forEach(([x,ry])=>{
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(FR.depth, FR.h), lipMat);
-    m.position.set(x,0,0); m.rotation.y = ry; m.receiveShadow = true; frame.add(m);
-  });
-  scene.add(frame);
-  // page-sized backdrop so the frame casts a soft shadow on the "wall"
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 90),
-    new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }));
-  backdrop.position.z = -FR.depth/2 - 0.35;
-  backdrop.receiveShadow = true;
-  scene.add(backdrop);
-
-  // ---------- flower factory (moodboard shape: 4–5 round petals + bead center + stitches) ----------
-  const flowerColors = [PALETTE.feltWhite, PALETTE.feltWhite, PALETTE.feltWhite,  // mostly white — they're the stars
-                        PALETTE.periwinkle, PALETTE.lavender, PALETTE.blushPink, PALETTE.deepViolet];
-  const centerColors = [PALETTE.butter, PALETTE.blushPink, PALETTE.periwinkle];
-  const flowers = [];
-  let clickCount = 0, burstDone = false;
-
-  function makeFlower(x, y, z, size){
-    const g = new THREE.Group();
-    const petalCount = Math.random() < 0.35 ? 4 : 5;
-    const colHex = flowerColors[(Math.random()*flowerColors.length)|0];
-    const petals = [];
-    for (let i=0;i<petalCount;i++){
-      const m = new THREE.Mesh(petalGeos[(Math.random()*petalGeos.length)|0], feltMat(colHex, 0.07));
-      m.castShadow = true;
-      const holder = new THREE.Group();
-      holder.rotation.z = (i/petalCount)*Math.PI*2 + (Math.random()-0.5)*0.12;
-      holder.add(m);
-      g.add(holder);
-      petals.push(m);
-    }
-    const center = new THREE.Mesh(centerGeo, feltMat(centerColors[(Math.random()*centerColors.length)|0], 0.06));
-    center.rotation.x = Math.PI/2; center.position.z = 0.16; center.castShadow = true;
-    g.add(center);
-    // pinched-seam stitches across the center
-    const stitchMat = new THREE.MeshStandardMaterial({ color:0x4A4C7A, roughness:1 });
-    for (let i=0;i<4;i++){
-      const st = new THREE.Mesh(stitchGeo, stitchMat);
-      const a = (i/4)*Math.PI + 0.3;
-      st.position.set(Math.cos(a)*0.13, Math.sin(a)*0.13, 0.43);
-      st.rotation.z = a + Math.PI/2; st.rotation.x = 0.25;
-      st.scale.setScalar(0.9+Math.random()*0.3);
-      g.add(st);
-    }
-    // a leaf or two peeking out
-    if (Math.random() < 0.7){
-      const n = Math.random()<0.4 ? 2 : 1;
-      for (let i=0;i<n;i++){
-        const lf = new THREE.Mesh(leafGeo, feltMat(PALETTE.leafGreen, 0.1));
-        const la = Math.random()*Math.PI*2;
-        lf.rotation.z = la; lf.position.z = -0.1; lf.castShadow = true;
-        const lh = new THREE.Group(); lh.add(lf); lh.rotation.z = la; g.add(lh);
-      }
-    }
-    g.position.set(x,y,z);
-    g.rotation.z = Math.random()*Math.PI*2;
-    const f = {
-      group: g, petals, center,
-      baseScale: size, baseZ: z, basePos: new THREE.Vector3(x,y,z),
-      popped: false, swayPhase: Math.random()*Math.PI*2, swaySpeed: 0.6+Math.random()*0.5,
-      budFold: 1,          // 1 = closed bud, 0 = full bloom
-      anim: null,
-    };
-    setBloom(f, 0);        // start as bud
-    g.scale.setScalar(size * 0.55);
-    scene.add(g);
-    flowers.push(f);
-    addKbdButton(f);
-    return f;
-  }
-
-  // fold/unfold petals: bloom 0..1
-  function setBloom(f, bloom){
-    f.bloom = bloom;
-    const fold = (1-bloom) * 1.15;                 // petals cupped up when budded
-    f.petals.forEach((p,i)=>{ p.rotation.x = fold * (0.85 + 0.1*Math.sin(i*2.4)); });
-    f.center.scale.setScalar(0.55 + 0.45*bloom);
-  }
-
-  function randomSlot(){
-    return {
-      x: (Math.random()-0.5) * (FR.w - 2.4),
-      y: (Math.random()-0.5) * (FR.h - 2.2),
-      z: -0.35 + Math.random()*1.0,                 // varied depth inside the box
-      s: 0.75 + Math.random()*0.55,
-    };
-  }
-  function plantInitial(){
-    // poisson-ish: keep some spacing
-    const pts = [];
-    for (let i=0;i<FLOWER_COUNT;i++){
-      let best=null, bestD=-1;
-      for (let t=0;t<12;t++){
-        const c = randomSlot();
-        const d = Math.min(...pts.map(p=>Math.hypot(p.x-c.x,p.y-c.y)), 99);
-        if (d>bestD){ bestD=d; best=c; }
-      }
-      pts.push(best);
-      makeFlower(best.x, best.y, best.z, best.s);
-    }
-  }
-
-  // ---------- animation helpers ----------
-  const tweens = [];
-  function tween(ms, fn, done){
-    const t = { t0: performance.now(), ms, fn, done, dead:false };
-    tweens.push(t); return t;
-  }
-  const easeOutBack = t => { const c=2.2; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); };
-  const spring = t => 1 - Math.exp(-5.2*t) * Math.cos(11*t) * (1-t*0.4);  // springy overshoot
-
-  // ---------- fluff particles ----------
-  const fluffs = [];
-  const fluffColors = [PALETTE.feltWhite, PALETTE.lavender, PALETTE.blushPink, PALETTE.periwinkle, PALETTE.butter];
-  function burstFluff(pos, n){
-    for (let i=0;i<n;i++){
-      const mat = feltMat(fluffColors[(Math.random()*fluffColors.length)|0], 0.08);
-      mat.transparent = true;
-      const m = new THREE.Mesh(fluffGeo, mat);
-      m.position.copy(pos);
-      m.scale.setScalar(0.6+Math.random()*0.9);
-      const a = Math.random()*Math.PI*2, up = 2.5+Math.random()*3;
-      fluffs.push({ m, vx:Math.cos(a)*(1+Math.random()*2.4), vy:up, vz:1+Math.random()*2.5,
-                    spin:(Math.random()-0.5)*6, life:0, maxLife:0.9+Math.random()*0.6 });
-      scene.add(m);
-    }
-  }
-
-  // ---------- pop! ----------
-  const popScale = reduceMotion
-    ? (f)=>{ // gentle: just bloom + ease up, no hop/overshoot
-        tween(420, (t)=>{ setBloom(f, Math.min(1, t*1.2));
-          f.group.scale.setScalar(f.baseScale*(0.55+0.45*t)); });
-      }
-    : (f)=>{
-        const s0 = f.group.scale.x, s1 = f.baseScale * (1 + clickCount*GROW_PER_CLICK);
-        const rotTarget = f.group.rotation.z + (Math.random()-0.5)*1.1;
-        const rot0 = f.group.rotation.z, z0 = f.group.position.y;
-        // squash
-        tween(POP_MS*0.13, (t)=>{ f.group.scale.set(s0*(1+0.25*t), s0*(1-0.4*t), s0*(1+0.25*t)); }, ()=>{
-          // spring bloom + hop + twist
-          tween(POP_MS*0.87, (t)=>{
-            const k = spring(t);
-            const s = s0 + (s1-s0)*k;
-            f.group.scale.set(s, s, s);
-            setBloom(f, Math.min(1, t*2.2));
-            f.group.rotation.z = rot0 + (rotTarget-rot0)*easeOutBack(Math.min(1,t*1.4));
-            f.group.position.y = z0 + Math.sin(Math.min(1,t*1.6)*Math.PI) * 0.5;  // small hop
-          }, ()=>{ f.group.position.y = z0; });
-        });
-      };
-
-  function popFlower(f){
-    if (f.popped || f.anim) return;
-    f.popped = true;
-    clickCount++;
-    updateCounter();
-    hideHint();
-    playPop();
-    popScale(f);
-    const p = f.group.position.clone(); p.z += 0.6;
-    burstFluff(p, FLUFF_PER_POP[0] + (Math.random()*(FLUFF_PER_POP[1]-FLUFF_PER_POP[0]+1))|0);
-    // escalation: a new bud sneaks in
-    if (!burstDone && flowers.length < 26){
-      const c = randomSlot();
-      makeFlower(c.x, c.y, c.z, c.s * (1 + clickCount*0.02));
-    }
-    if (clickCount >= CLICKS_TO_BURST && !burstDone) theBigBurst();
-  }
-
-  // ---------- THE BIG BURST: out of the frame ----------
-  function theBigBurst(){
-    burstDone = true;
-    const spreadW = FR.w*1.45, spreadH = FR.h*1.55;
-    flowers.forEach((f,i)=>{
-      f.popped = true;
-      const tx = (Math.random()-0.5)*spreadW;
-      const ty = (Math.random()-0.5)*spreadH;
-      const tz = 1.0 + Math.random()*1.8;                      // fly toward camera, past the frame plane
-      const ts = f.baseScale * (1.25 + Math.random()*0.6);
-      const p0 = f.group.position.clone(), s0 = f.group.scale.x;
-      const r0 = f.group.rotation.z, r1 = r0 + (Math.random()-0.5)*2.5;
-      const delay = i*45;
-      if (reduceMotion){
-        tween(600, (t)=>{
-          f.group.position.lerpVectors(p0, new THREE.Vector3(tx,ty,Math.min(tz,3)), t);
-          f.group.scale.setScalar(s0 + (ts-s0)*t);
-          setBloom(f, Math.min(1, f.bloom + t));
-        });
-        return;
-      }
-      setTimeout(()=>{
-        playPop(0.5);
-        burstFluff(f.group.position.clone(), 4);
-        tween(950+Math.random()*350, (t)=>{
-          const k = spring(t);
-          f.group.position.set(p0.x+(tx-p0.x)*k, p0.y+(ty-p0.y)*k, p0.z+(tz-p0.z)*k);
-          f.group.scale.setScalar(Math.max(0.01, s0 + (ts-s0)*k));
-          f.group.rotation.z = r0 + (r1-r0)*t;
-          setBloom(f, Math.min(1, f.bloom + t*2));
-        });
-      }, delay);
-    });
-    // extra spill flowers beyond the frame edge
-    const extras = reduceMotion ? 6 : 14;
-    for (let i=0;i<extras;i++){
-      setTimeout(()=>{
-        const edge = Math.random()*Math.PI*2;
-        const rx = Math.cos(edge)*(FR.w/2 + 0.4 + Math.random()*2.6);
-        const ry = Math.sin(edge)*(FR.h/2 + 0.4 + Math.random()*2.0);
-        const f = makeFlower(rx*0.3, ry*0.3, 1.2, 0.55+Math.random()*0.7);
-        f.popped = true;
-        const tz = 0.9+Math.random()*1.6;
-        tween(reduceMotion?500:900, (t)=>{
-          const k = reduceMotion ? t : spring(t);
-          f.group.position.set(rx*0.3+(rx-rx*0.3)*k, ry*0.3+(ry-ry*0.3)*k, 1.5+(tz-1.5)*k);
-          setBloom(f, Math.min(1,t*2));
-          f.group.scale.setScalar(f.baseScale*Math.max(0.01,k));
-        });
-      }, reduceMotion ? i*60 : 300 + i*90);
-    }
-  }
-
-  // ---------- reset ----------
-  function resetAll(){
-    flowers.forEach(f => scene.remove(f.group));
-    flowers.length = 0;
-    fluffs.forEach(fl => scene.remove(fl.m)); fluffs.length = 0;
-    tweens.length = 0;
-    kbd.innerHTML = ''; kbdButtons.length = 0;
-    clickCount = 0; burstDone = false;
-    updateCounter();
-    plantInitial();
-  }
-
-  // ---------- UI ----------
-  const counter = document.getElementById('counter');
-  const hint = document.getElementById('hint');
-  function updateCounter(){ counter.textContent = `🌼 ${clickCount} pop${clickCount===1?'':'s'}`; }
-  let hintGone = false;
-  function hideHint(){ if (!hintGone){ hintGone = true; hint.classList.add('gone'); } }
-  document.getElementById('reset').addEventListener('click', resetAll);
-
-  // optional soft pop sound — OFF by default
-  let soundOn = false, actx = null;
-  const soundBtn = document.getElementById('sound');
-  soundBtn.addEventListener('click', ()=>{
-    soundOn = !soundOn;
-    soundBtn.setAttribute('aria-pressed', String(soundOn));
-    soundBtn.textContent = soundOn ? '🔊 Sound' : '🔇 Sound';
-    if (soundOn && !actx) actx = new (window.AudioContext||window.webkitAudioContext)();
-    if (soundOn) playPop(0.6);
-  });
-  function playPop(vol=1){
-    if (!soundOn || !actx) return;
-    const t = actx.currentTime;
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(520, t);
-    o.frequency.exponentialRampToValueAtTime(130, t+0.09);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.22*vol, t+0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t+0.14);
-    o.connect(g).connect(actx.destination);
-    o.start(t); o.stop(t+0.16);
-  }
-
-  // ---------- pointer: raycast clicks + parallax ----------
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let px = 0, py = 0;                                // parallax target
-  function setNDC(e){
-    ndc.x = (e.clientX/innerWidth)*2 - 1;
-    ndc.y = -(e.clientY/innerHeight)*2 + 1;
-  }
-  addEventListener('pointermove', (e)=>{
-    px = (e.clientX/innerWidth - 0.5);
-    py = (e.clientY/innerHeight - 0.5);
-  }, {passive:true});
-  if (window.DeviceOrientationEvent && 'ontouchstart' in window){
-    addEventListener('deviceorientation', (e)=>{
-      if (e.gamma == null) return;
-      px = Math.max(-0.5, Math.min(0.5, e.gamma/60));
-      py = Math.max(-0.5, Math.min(0.5, (e.beta-45)/60));
-    }, {passive:true});
-  }
-  renderer.domElement.addEventListener('pointerdown', (e)=>{
-    setNDC(e);
-    ray.setFromCamera(ndc, camera);
-    // find nearest unpopped flower hit
-    let best = null, bestD = Infinity;
-    for (const f of flowers){
-      if (f.popped) continue;
-      const hits = ray.intersectObject(f.group, true);
-      if (hits.length && hits[0].distance < bestD){ bestD = hits[0].distance; best = f; }
-    }
-    if (best) popFlower(best);
-  });
-
-  // ---------- keyboard access ----------
-  const kbd = document.getElementById('kbd');
-  const focusRing = document.getElementById('focusRing');
-  const kbdButtons = [];
-  let focusedFlower = null;
-  function addKbdButton(f){
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('aria-label', `Pop felt flower ${flowers.length}`);
-    b.addEventListener('click', ()=>{ popFlower(f); });   // Enter/Space fire click
-    b.addEventListener('focus', ()=>{ focusedFlower = f; focusRing.style.display='block'; });
-    b.addEventListener('blur',  ()=>{ if (focusedFlower===f){ focusedFlower=null; focusRing.style.display='none'; } });
-    kbd.appendChild(b);
-    kbdButtons.push(b);
-    f.kbd = b;
-  }
-  const v3 = new THREE.Vector3();
-  function trackFocusRing(){
-    if (!focusedFlower) return;
-    v3.copy(focusedFlower.group.position).project(camera);
-    focusRing.style.left = ((v3.x+1)/2*innerWidth)+'px';
-    focusRing.style.top  = ((1-v3.y)/2*innerHeight)+'px';
-    const s = 40 + focusedFlower.group.scale.x*30;
-    focusRing.style.width = focusRing.style.height = s+'px';
-  }
-
-  // ---------- resize ----------
-  function resize(){
-    const w = innerWidth, h = innerHeight;
-    renderer.setSize(w, h);
-    camera.aspect = w/h;
-    // fit whole frame on narrow screens
-    const need = (FR.w + FR.bar*2 + 1.5) / (2*Math.tan(camera.fov*Math.PI/360)*camera.aspect);
-    camera.position.z = Math.max(CAM_Z, need + FR.depth);
-    camera.updateProjectionMatrix();
-  }
-  addEventListener('resize', resize);
-  resize();
-
-  // ---------- main loop ----------
-  let last = performance.now();
-  function frameLoop(now){
-    requestAnimationFrame(frameLoop);
-    const dt = Math.min(0.05, (now-last)/1000); last = now;
-    const t = now/1000;
-
-    // tweens
-    for (let i=tweens.length-1;i>=0;i--){
-      const tw = tweens[i];
-      const k = Math.min(1, (now - tw.t0)/tw.ms);
-      tw.fn(k);
-      if (k>=1){ tweens.splice(i,1); tw.done && tw.done(); }
-    }
-    // idle sway
-    if (!reduceMotion){
-      for (const f of flowers){
-        f.group.rotation.x = Math.sin(t*f.swaySpeed + f.swayPhase)*0.045;
-        f.group.rotation.y = Math.cos(t*f.swaySpeed*0.8 + f.swayPhase)*0.045;
-      }
-    }
-    // fluff physics
-    for (let i=fluffs.length-1;i>=0;i--){
-      const fl = fluffs[i];
-      fl.life += dt;
-      fl.vy -= 9.5*dt;
-      fl.m.position.x += fl.vx*dt;
-      fl.m.position.y += fl.vy*dt;
-      fl.m.position.z += fl.vz*dt;
-      fl.m.rotation.x += fl.spin*dt; fl.m.rotation.z += fl.spin*dt;
-      const k = fl.life/fl.maxLife;
-      fl.m.material.opacity = 1-k;
-      if (k>=1){ scene.remove(fl.m); fl.m.material.dispose(); fluffs.splice(i,1); }
-    }
-    // parallax tilt
-    const targX = px*1.6, targY = -py*1.2;
-    camera.position.x += (targX - camera.position.x)*0.06;
-    camera.position.y += (targY - camera.position.y)*0.06;
-    camera.lookAt(0,0,0);
-
-    trackFocusRing();
-    renderer.render(scene, camera);
-  }
-
-  plantInitial();
-  requestAnimationFrame(frameLoop);
-
-  // tiny debug/test hook (used by automated checks; harmless to keep)
-  window.__pop = ()=>{ const f = flowers.find(f=>!f.popped); if (f) popFlower(f); return clickCount; };
-  window.__dump = ()=> flowers.map(f=>({ popped:f.popped, bloom:+f.bloom.toFixed(2),
-    s:[+f.group.scale.x.toFixed(2),+f.group.scale.y.toFixed(2),+f.group.scale.z.toFixed(2)],
-    r:[+f.group.rotation.x.toFixed(2),+f.group.rotation.y.toFixed(2),+f.group.rotation.z.toFixed(2)],
-    p:[+f.group.position.x.toFixed(1),+f.group.position.y.toFixed(1),+f.group.position.z.toFixed(1)] }));
+/* ---------- soft studio lighting ---------- */
+(function studioEnv(){
+  // a tiny "light tent" baked into an environment map: big soft panels, no hard highlights
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 30, 30), new THREE.MeshBasicMaterial({ color: 0x8a8790, side: THREE.BackSide }));
+  env.add(room);
+  const panel = (w, h, x, y, z, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  panel(18, 12, -6, 10, 10, new THREE.Color(2.4, 2.35, 2.3));
+  panel(14, 10, 10, 2, 8, new THREE.Color(1.3, 1.3, 1.45));
+  panel(20, 8, 0, -12, 6, new THREE.Color(1.0, 0.95, 1.0));
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.04).texture;
+  scene.environmentIntensity = 0.42;
 })();
+scene.add(new THREE.HemisphereLight(0xffffff, 0xEDE6F5, 0.85));
+const key = new THREE.DirectionalLight(0xFFF6EC, 3.4);
+key.position.set(-6, 9, 13);
+key.castShadow = true;
+key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+Object.assign(key.shadow.camera, { left:-15, right:15, top:15, bottom:-15, near:1, far:60 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.025;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xEEF0FF, 0.7);
+fill.position.set(8, -3, 10);
+scene.add(fill);
+
+/* ==================================================================
+   FELT SHADER BITS  (procedural fuzz bump + soft rim + fur shells)
+   ================================================================== */
+const U = { uTime: { value: 0 } };
+const GLSL_NOISE = /* glsl */`
+float fHash(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float fNoise(vec3 p){
+  vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(fHash(i), fHash(i+vec3(1,0,0)), f.x), mix(fHash(i+vec3(0,1,0)), fHash(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(fHash(i+vec3(0,0,1)), fHash(i+vec3(1,0,1)), f.x), mix(fHash(i+vec3(0,1,1)), fHash(i+vec3(1,1,1)), f.x), f.y), f.z);
+}
+mat3 fRotX(float a){ float c=cos(a), s=sin(a); return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c); }
+mat3 fRotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }
+mat3 fRotZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0); }
+`;
+const GLSL_FRAG_FELT = /* glsl */`
+uniform float uBump; uniform float uRim; uniform float uShellK; uniform float uStrand;
+varying vec3 vLocal; varying float vScaleW; varying float vAO;
+${GLSL_NOISE}
+// matted wool: a few octaves of value noise, high octaves faded out before they alias
+float feltHeight(vec3 p){
+  float h = 0.0, w = 0.0, amp = 1.0, fq = 9.0;
+  for (int o = 0; o < 4; o++){
+    vec3 q = p * fq;
+    float fw = length(fwidth(q));
+    float a = amp * (1.0 - smoothstep(0.45, 1.0, fw));
+    h += a * fNoise(q + float(o) * 19.7); w += amp;
+    amp *= 0.62; fq *= 2.3;
+  }
+  return h / w;
+}
+vec3 perturbFelt(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir){
+  vec3 sx = dFdx(surf_pos), sy = dFdy(surf_pos);
+  vec3 R1 = cross(sy, surf_norm), R2 = cross(surf_norm, sx);
+  float det = dot(sx, R1) * faceDir;
+  vec3 grad = sign(det) * (dHdxy.x * R1 + dHdxy.y * R2);
+  return normalize(abs(det) * surf_norm - grad);
+}
+`;
+
+/* builds a felt material. kind: 'flower' (instanced, petals fold in the shader) | 'plain' */
+function feltMaterial({ kind = 'plain', shell = -1, alpha = false, color = '#ffffff', bump = 0.010, rim = 0.35 } = {}){
+  const m = new THREE.MeshPhysicalMaterial({
+    color, roughness: 1, metalness: 0, specularIntensity: 0.0,     // no glossy highlights at all
+    sheen: 1.0, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.85, 0.85, 0.85),
+    transparent: alpha, depthWrite: !alpha,
+  });
+  if (shell >= 0) { m.alphaToCoverage = true; }
+  const uniforms = { uBump: { value: bump * FUZZ }, uRim: { value: rim }, uShellK: { value: shell >= 0 ? (shell + 1) / Math.max(1, FUZZ_SHELLS) : 0 },
+                     uShellH: { value: 0.034 * FUZZ }, uStrand: { value: 78 } };
+  m.userData.uniforms = uniforms;
+  m.defines = {};
+  if (kind === 'flower') m.defines.FELT_FLOWER = '';
+  if (shell >= 0) m.defines.FELT_SHELL = '';
+  if (alpha) m.defines.FELT_ALPHA = '';
+  m.customProgramCacheKey = () => `felt-${kind}-${shell >= 0}-${alpha}`;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_HEADER}`)
+      .replace('#include <beginnormal_vertex>', VERT_NORMAL)
+      .replace('#include <begin_vertex>', VERT_BEGIN);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GLSL_FRAG_FELT}\n#ifdef FELT_FLOWER\nvarying vec3 vFeltCol;\n#endif\n#ifdef FELT_ALPHA\nvarying float vAlpha;\n#endif`)
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', FRAG_DIFFUSE)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        { float fh = feltHeight(vLocal); vec2 dH = vec2(dFdx(fh), dFdy(fh)) * uBump * vScaleW;
+          normal = perturbFelt(-vViewPosition, normal, dH, faceDirection); }`)
+      .replace('material.sheenColor = sheenColor;', 'material.sheenColor = sheenColor * mix(vec3(1.0), diffuseColor.rgb * 1.6 + 0.2, 0.55);')
+      .replace('#include <opaque_fragment>', `
+        { float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.6);
+          outgoingLight += uRim * fr * (diffuseColor.rgb * 0.7 + 0.18); }
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+const VERT_HEADER = /* glsl */`
+${GLSL_NOISE}
+uniform float uShellH; uniform float uShellK; uniform float uTime;
+varying vec3 vLocal; varying float vScaleW; varying float vAO;
+#ifdef FELT_ALPHA
+attribute float aAlpha; varying float vAlpha;
+#endif
+#ifdef FELT_FLOWER
+attribute vec3 aSph;    // petal's original unit-sphere coords (to wrap it into a closed bud)
+attribute vec4 aPart;   // x: petal angle, y: layer (0 outer, 1 inner, 2 button, 3 stitches), z: part id
+attribute vec3 aCol0; attribute vec3 aCol1; attribute vec3 aCol2;
+attribute vec4 aMisc;   // x: bloom, y: seed, z: inner-layer scale, w: hover glow
+varying vec3 vFeltCol;
+void feltDeform(inout vec3 p, inout vec3 n){
+  float bloom = aMisc.x, layer = aPart.y, b = clamp(bloom, 0.0, 1.0);
+  vLocal = p * 1.0 + vec3(aMisc.y * 13.0, aPart.z * 3.1, 0.0);
+  vAO = 1.0;
+  if (layer < 1.5) {
+    bool inner = layer > 0.5;
+    float L = inner ? 0.42 : 0.62;
+    vAO = mix(inner ? 0.72 : 0.6, 1.0, smoothstep(0.0, 0.55, p.y / L));
+    // closed: petals curl up past vertical and overlap into a round, puffy kernel; open: flat-ish bloom
+    float fold  = inner ? mix(2.05, 0.42, bloom) : mix(1.82, 0.08, bloom);   // overshoot >1 bends petals back a touch
+    float twist = (1.0 - b) * (inner ? -0.4 : 0.42);                          // closed buds swirl like a kernel
+    float sc    = inner ? aMisc.z * mix(0.8, 1.0, b) : mix(0.86, 1.0, b);
+    float r0    = inner ? mix(0.05, 0.07, b) : mix(0.13, 0.15, b);
+    p.x *= mix(1.45, 1.0, b);                                                 // fatter petals when closed = no gaps
+    p.z *= mix(1.25, 1.0, b);
+    p *= sc;
+    mat3 R = fRotZ(aPart.x) * fRotX(fold) * fRotY(twist);
+    p = R * p; n = R * n;
+    p += fRotZ(aPart.x) * vec3(0.0, r0, inner ? 0.06 : 0.0);
+    // closed bud: each petal becomes one segment of a round felt dome, with pinched seams between
+    float cl = 1.0 - smoothstep(0.0, 0.45, bloom);
+    if (cl > 0.001) {
+      float Rb = inner ? 0.22 : 0.35, Hb = inner ? 0.30 : 0.44;
+      float rr = length(aSph.xz);
+      float uu = rr > 1e-3 ? aSph.x / rr : 0.0, ww = rr > 1e-3 ? aSph.z / rr : 0.0;
+      float vv = (aSph.y + 1.0) * 0.5;
+      float phi = aPart.x + 1.5707963 - uu * 0.6283185 * 1.04;
+      float el = mix(-0.3, 1.5707963, vv);
+      vec3 Nb = normalize(vec3(cos(el) * cos(phi) / Rb, cos(el) * sin(phi) / Rb, sin(el) / Hb));
+      vec3 Cb = vec3(Rb * cos(el) * cos(phi), Rb * cos(el) * sin(phi), Hb * sin(el) + 0.02);
+      vec3 Taz = vec3(-sin(phi), cos(phi), 0.0), Tel = normalize(cross(Nb, Taz));
+      float seam = 1.0 - 0.10 * pow(abs(uu), 6.0);                       // pinch along the seams
+      vec3 pW = Cb * seam - Nb * ww * (inner ? 0.05 : 0.075) * rr;
+      vec3 nW = normalize(-Taz * aSph.x + Tel * aSph.y * 0.6 - Nb * aSph.z);
+      p = mix(p, pW, cl); n = normalize(mix(n, nW, cl));
+    }
+  } else {
+    float sc = mix(0.5, 1.0, b);
+    p *= sc; p.z += mix(0.06, 0.0, b);
+  }
+  vec3 c = layer < 0.5 ? aCol0 : (layer < 1.5 ? aCol1 : (layer < 2.5 ? aCol2 : aCol2 * 0.28 + 0.02));
+  float j = fract(sin(aMisc.y * 91.7 + aPart.z * 12.93 + layer * 3.7) * 43758.5453) - 0.5;   // handmade: every petal a bit different
+  vFeltCol = max(c * (1.0 + j * 0.16) + vec3(j * 0.025, 0.0, -j * 0.02), 0.0) * (1.0 + aMisc.w * 0.16);
+}
+#endif
+`;
+const VERT_NORMAL = /* glsl */`
+vec3 fP = position; vec3 objectNormal = normal;
+#ifdef FELT_FLOWER
+  feltDeform(fP, objectNormal);
+#else
+  vLocal = position * 1.0; vAO = 1.0;
+#endif
+#ifdef FELT_SHELL
+  fP += normalize(objectNormal) * uShellH * uShellK;
+#endif
+#ifdef USE_TANGENT
+  vec3 objectTangent = vec3( tangent.xyz );
+#endif
+`;
+const VERT_BEGIN = /* glsl */`
+vec3 transformed = fP;
+#ifdef USE_INSTANCING
+  vScaleW = length(instanceMatrix[0].xyz) * length(modelMatrix[0].xyz);
+#else
+  vScaleW = length(modelMatrix[0].xyz);
+#endif
+#ifdef FELT_ALPHA
+  vAlpha = aAlpha;
+#endif
+`;
+const FRAG_DIFFUSE = /* glsl */`
+#ifdef FELT_FLOWER
+  vec4 diffuseColor = vec4( vFeltCol * vAO, opacity );
+#else
+  vec4 diffuseColor = vec4( diffuse * vAO, opacity );
+#endif
+#ifdef FELT_ALPHA
+  diffuseColor.a *= vAlpha;
+#endif
+#ifdef FELT_SHELL
+  { float sm = fNoise(vLocal * uStrand) * 0.65 + fNoise(vLocal * uStrand * 2.7 + 7.0) * 0.35;
+    float thr = 0.5 + 0.34 * uShellK;
+    float a = smoothstep(thr, thr + 0.12, sm);
+    if (a < 0.02) discard;
+    diffuseColor.a = a; diffuseColor.rgb *= mix(0.96, 1.04, uShellK); }
+#endif
+`;
+// shadow pass needs the same petal folding, or shadows won't match the flowers
+function flowerDepthMaterial(){
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.defines = { FELT_FLOWER: '' };
+  m.customProgramCacheKey = () => 'felt-depth';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uShellH: { value: 0 }, uShellK: { value: 0 } }, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_HEADER}`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec3 dn = normal; feltDeform(transformed, dn); }`);
+  };
+  return m;
+}
+
+/* ==================================================================
+   PUFFY GEOMETRY (built by hand so there are no seams or hard edges)
+   ================================================================== */
+function blob(nu, nv, fn){
+  const pos = [], idx = [], sph = [];
+  const put = (x, y, z) => { pos.push(...fn(x, y, z)); sph.push(x, y, z); };
+  put(0, 1, 0);
+  for (let j = 1; j < nv; j++){
+    const phi = j / nv * Math.PI, y = Math.cos(phi), r = Math.sin(phi);
+    for (let i = 0; i < nu; i++){ const th = i / nu * Math.PI * 2; put(r * Math.cos(th), y, r * Math.sin(th)); }
+  }
+  put(0, -1, 0);
+  const S = pos.length / 3 - 1, ring = (j, i) => 1 + (j - 1) * nu + ((i % nu) + nu) % nu;
+  for (let i = 0; i < nu; i++) idx.push(0, ring(1, i + 1), ring(1, i));
+  for (let j = 1; j < nv - 1; j++) for (let i = 0; i < nu; i++){
+    const a = ring(j, i), b = ring(j, i + 1), c = ring(j + 1, i), d = ring(j + 1, i + 1);
+    idx.push(a, b, c, b, d, c);
+  }
+  for (let i = 0; i < nu; i++) idx.push(S, ring(nv - 1, i), ring(nv - 1, i + 1));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aSph', new THREE.Float32BufferAttribute(sph, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const wob = (x, y, z, k) => 1 + k * Math.sin(x * 7.1 + y * 5.3) * Math.cos(z * 6.7 + x * 2.9);
+
+// rounded, puffy petal with a soft centre crease and a tiny pinch at the tip (like the reel's flowers)
+function petalGeo(L, W, T, seed){
+  return blob(16, 11, (x, y, z) => {
+    const v = (y + 1) / 2;
+    const widen = 0.4 + 0.6 * Math.pow(Math.sin(Math.min(1, v * 1.15) * Math.PI / 2), 0.75);
+    let X = x * W * widen, Y = v * L;
+    let Z = z * T * (z > 0 ? 1 : 0.55) * (0.62 + 0.38 * Math.sin(v * Math.PI));
+    if (z > 0) Z -= 0.38 * T * Math.exp(-Math.pow(X / (W * 0.17), 2)) * sstep(0.18, 0.92, v) * z;   // crease
+    Y -= 0.07 * L * Math.exp(-Math.pow(X / (W * 0.25), 2)) * sstep(0.72, 1, v);                    // pinch
+    Z += 0.10 * L * v * v;                                                                             // tip curls up
+    const k = wob(X + seed, Y, Z, 0.035);
+    return [X * k, Y, Z * k];
+  });
+}
+// felt button centre: soft dome (the 4 holes + cross-stitch are added separately)
+const buttonGeo = () => blob(18, 9, (x, y, z) => { const R = 0.2; const k = wob(x, y, z, 0.03);
+  return [x * R * k, -z * R * k, (y > 0 ? y * 0.115 : y * 0.035) + 0.1]; });
+const beadGeo = (r, h) => blob(8, 5, (x, y, z) => [x * r, -z * r, y * h]);
+function capsuleGeo(len, r){
+  return blob(8, 8, (x, y, z) => { const t = Math.sign(y) * Math.min(1, Math.abs(y) * 1.6);
+    return [x * r, y * r + t * len / 2, z * r]; });
+}
+const leafGeo = () => blob(14, 12, (x, y, z) => {
+  const v = (y + 1) / 2, w = Math.pow(Math.sin(v * Math.PI), 0.8) * (1 - 0.25 * v);
+  let X = x * 0.26 * w, Y = v * 1.0, Z = z * 0.06 * (z > 0 ? 1 : 0.6);
+  if (z > 0) Z -= 0.03 * Math.exp(-Math.pow(X / 0.035, 2));     // mid-rib
+  Z += 0.12 * v * v;
+  return [X, Y, Z];
+});
+
+// merge all the parts of one flower into a single geometry; aPart tells the shader what each vertex is
+function buildFlowerGeometry(){
+  const parts = [];
+  const add = (g, ang, layer, id, place) => { if (place) place(g); parts.push({ g, ang, layer, id }); };
+  for (let i = 0; i < 5; i++) add(petalGeo(0.62, 0.34, 0.15, i * 1.7), i / 5 * Math.PI * 2, 0, i);
+  for (let i = 0; i < 5; i++) add(petalGeo(0.42, 0.24, 0.12, i * 2.3 + 9), (i + 0.5) / 5 * Math.PI * 2, 1, 5 + i);
+  add(buttonGeo(), 0, 2, 10);
+  const holes = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  holes.forEach(([a, b], i) => add(beadGeo(0.026, 0.012), 0, 3, 11 + i, (g) => g.translate(a * 0.052, b * 0.052, 0.196)));
+  [Math.PI / 4, -Math.PI / 4].forEach((r, i) => add(capsuleGeo(0.14, 0.013), 0, 3, 15 + i, (g) => { g.rotateZ(r); g.translate(0, 0, 0.203); }));
+  // the cross-stitch goes on a flattened dome so it hugs the button
+  let nV = 0, nI = 0; parts.forEach(p => { nV += p.g.attributes.position.count; nI += p.g.index.count; });
+  const P = new Float32Array(nV * 3), N = new Float32Array(nV * 3), A = new Float32Array(nV * 4), SP = new Float32Array(nV * 3), I = new Uint32Array(nI);
+  let vo = 0, io = 0;
+  for (const p of parts){
+    p.g.computeVertexNormals();
+    const pp = p.g.attributes.position.array, nn = p.g.attributes.normal.array, ii = p.g.index.array, c = p.g.attributes.position.count;
+    P.set(pp, vo * 3); N.set(nn, vo * 3); SP.set(p.g.attributes.aSph.array, vo * 3);
+    for (let k = 0; k < c; k++) A.set([p.ang, p.layer, p.id, 0], (vo + k) * 4);
+    for (let k = 0; k < ii.length; k++) I[io + k] = ii[k] + vo;
+    vo += c; io += ii.length;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.setAttribute('aPart', new THREE.BufferAttribute(A, 4));
+  g.setAttribute('aSph', new THREE.BufferAttribute(SP, 3));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
+}
+
+/* ==================================================================
+   THE SHADOW-BOX FRAME
+   ================================================================== */
+const WX = 4.0, WY = 5.0;          // half-size of the frame opening
+const BORDER = 1.45;               // width of the white frame
+const FRONT_Z = 0.5;               // front face of the frame
+const BACK_Z = -2.0;               // back of the box
+function buildFrame(){
+  const g = new THREE.Group();
+  const rr = (s, hx, hy, r) => { s.moveTo(-hx + r, -hy); s.lineTo(hx - r, -hy); s.quadraticCurveTo(hx, -hy, hx, -hy + r);
+    s.lineTo(hx, hy - r); s.quadraticCurveTo(hx, hy, hx - r, hy); s.lineTo(-hx + r, hy); s.quadraticCurveTo(-hx, hy, -hx, hy - r);
+    s.lineTo(-hx, -hy + r); s.quadraticCurveTo(-hx, -hy, -hx + r, -hy); return s; };
+  const shape = rr(new THREE.Shape(), WX + BORDER, WY + BORDER, 0.45);
+  shape.holes.push(rr(new THREE.Path(), WX + 0.1, WY + 0.1, 0.12));
+  // a deep shadow box: the frame runs all the way back to the wall, its hole walls are the box's inside
+  const bev = 0.12, depth = FRONT_Z - BACK_Z - 2 * bev;
+  const fg = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: 0.1, bevelSegments: 5, curveSegments: 10 });
+  const frameMat = feltMaterial({ color: '#ffffff', bump: 0.004, rim: 0.0 });
+  frameMat.sheen = 0.0; frameMat.emissive.set('#ffffff'); frameMat.emissiveIntensity = 0.5;   // stays paper-white
+  const front = new THREE.Mesh(fg, frameMat);
+  front.position.z = BACK_Z + bev;
+  front.castShadow = true; front.receiveShadow = true;
+  g.add(front);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * WX + 0.4, 2 * WY + 0.4), feltMaterial({ color: '#F3EEE8', bump: 0.006, rim: 0 }));
+  back.position.z = BACK_Z + 0.16; back.receiveShadow = true;
+  g.add(back);
+  // the page: pure white, only catches the frame's soft shadow
+  const page = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.ShadowMaterial({ color: '#2B1E4A', opacity: 0.075 }));
+  page.position.z = BACK_Z - 0.05; page.receiveShadow = true;
+  g.add(page);
+  return g;
+}
+scene.add(buildFrame());
+
+/* ==================================================================
+   INSTANCED FELT FLOWERS (one draw call for the whole bouquet)
+   ================================================================== */
+const MAX = 360;
+const flowerGeo = buildFlowerGeometry();
+const iCol0 = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+const iCol1 = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+const iCol2 = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+const iMisc = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
+iMisc.setUsage(THREE.DynamicDrawUsage);
+flowerGeo.setAttribute('aCol0', iCol0); flowerGeo.setAttribute('aCol1', iCol1);
+flowerGeo.setAttribute('aCol2', iCol2); flowerGeo.setAttribute('aMisc', iMisc);
+
+const flowerMesh = new THREE.InstancedMesh(flowerGeo, feltMaterial({ kind: 'flower', bump: 0.011, rim: 0.22 }), MAX);
+flowerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+flowerMesh.castShadow = true; flowerMesh.receiveShadow = true;
+flowerMesh.customDepthMaterial = flowerDepthMaterial();
+flowerMesh.frustumCulled = false;
+scene.add(flowerMesh);
+const shellMeshes = [];
+for (let s = 0; s < FUZZ_SHELLS; s++){
+  const m = new THREE.InstancedMesh(flowerGeo, feltMaterial({ kind: 'flower', shell: s, bump: 0.011, rim: 0.25 }), MAX);
+  m.instanceMatrix = flowerMesh.instanceMatrix;     // shells share the flowers' transforms
+  m.frustumCulled = false; m.receiveShadow = true;
+  m.renderOrder = 1 + s;
+  scene.add(m); shellMeshes.push(m);
+}
+
+// leaves tucked between the flowers
+const LEAF_MAX = 60;
+const leafMesh = new THREE.InstancedMesh(leafGeo(), feltMaterial({ bump: 0.012, rim: 0.4 }), LEAF_MAX);
+leafMesh.castShadow = true; leafMesh.receiveShadow = true; leafMesh.frustumCulled = false;
+scene.add(leafMesh);
+
+// felt fluff that puffs out of each pop
+const FLUFF_MAX = 320;
+const fluffGeo = blob(10, 7, (x, y, z) => { const k = wob(x * 2, y * 2, z * 2, 0.12); return [x * k, y * k, z * k]; });
+const fAlpha = new THREE.InstancedBufferAttribute(new Float32Array(FLUFF_MAX), 1);
+fAlpha.setUsage(THREE.DynamicDrawUsage);
+fluffGeo.setAttribute('aAlpha', fAlpha);
+const fluffMesh = new THREE.InstancedMesh(fluffGeo, feltMaterial({ alpha: true, bump: 0.02, rim: 0.6 }), FLUFF_MAX);
+fluffMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+fluffMesh.frustumCulled = false; fluffMesh.renderOrder = 10;
+fluffMesh.count = 0;
+scene.add(fluffMesh);
+
+/* ==================================================================
+   STATE
+   ================================================================== */
+const COL = Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => [k, new THREE.Color(v)]));
+const CENTER_OPTS = ['marigold', 'vermilion', 'lilac', 'lime', 'pink', 'white', 'sky'];
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+function weighted(){ const tot = Object.values(COLOR_MIX).reduce((a, b) => a + b, 0); let r = Math.random() * tot;
+  for (const [k, w] of Object.entries(COLOR_MIX)) { if ((r -= w) <= 0) return k; } return 'white'; }
+function centerFor(outer, inner){ let c; do { c = pick(CENTER_OPTS); } while (c === outer || c === inner); return c; }
+
+let F = [];                // flowers (index === instance slot)
+let fluff = [];
+let clickCount = 0, burstDone = false, hovered = null;
+
+function addFlower(o){
+  if (F.length >= MAX) return null;
+  const outer = o.outer || weighted();
+  let inner = o.inner !== undefined ? o.inner : (Math.random() < 0.4 ? weighted() : null);
+  if (inner === outer) inner = outer === 'white' ? pick(['pink', 'lilac', 'vermilion', 'sky']) : 'white';
+  const f = {
+    i: F.length, kind: o.kind || 'bed',
+    x: o.x, y: o.y, z: o.z, rz: rnd(Math.PI * 2), tx: rnd(-0.22, 0.22), ty: rnd(-0.22, 0.22),
+    base: o.s, s: o.s0 !== undefined ? o.s0 : o.s * (o.open ? 1 : 0.86), ts: o.s * (o.open ? 1 : 0.86),
+    bloom: o.open ? 1 : 0, open: !!o.open, sq: [1, 1, 1], hopZ: 0, hopY: 0,
+    seed: Math.random(), sway: rnd(Math.PI * 2), swaySp: rnd(0.5, 1.1), glow: 0, tw: null,
+    c0: outer, c1: inner || outer, c2: o.center || centerFor(outer, inner), innerScale: inner ? 1 : 0,
+  };
+  const i = f.i;
+  iCol0.setXYZ(i, COL[f.c0].r, COL[f.c0].g, COL[f.c0].b);
+  iCol1.setXYZ(i, COL[f.c1].r, COL[f.c1].g, COL[f.c1].b);
+  iCol2.setXYZ(i, COL[f.c2].r, COL[f.c2].g, COL[f.c2].b);
+  iCol0.needsUpdate = iCol1.needsUpdate = iCol2.needsUpdate = true;
+  F.push(f);
+  return f;
+}
+
+function plantBed(){
+  // two jittered layers -> a packed, piled-up box like the reel
+  const per = Math.ceil(BED_COUNT / 2);
+  const cols = Math.max(3, Math.round(Math.sqrt(per * WX / WY))), rows = Math.ceil(per / cols);
+  const pts = [];
+  for (let layer = 0; layer < 2; layer++){
+    const sx = 2 * WX / cols, sy = 2 * WY / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+      const ox = layer ? 0.5 : 0, oy = layer ? 0.5 : 0;
+      pts.push({ layer,
+        x: -WX + (c + 0.5 + ox) * sx + rnd(-0.35, 0.35) * sx, y: -WY + (r + 0.5 + oy) * sy + rnd(-0.35, 0.35) * sy });
+    }
+  }
+  pts.sort(() => Math.random() - 0.5);
+  pts.slice(0, BED_COUNT).forEach(p => {
+    const x = Math.max(-WX + 0.15, Math.min(WX - 0.15, p.x)), y = Math.max(-WY + 0.15, Math.min(WY - 0.15, p.y));
+    addFlower({ kind: 'bed', x, y,
+      z: p.layer ? rnd(-1.1, -0.5) : rnd(-1.7, -1.25),
+      s: p.layer ? rnd(0.78, 1.12) : rnd(0.95, 1.32),
+      open: Math.random() < 0.55 });
+  });
+}
+function freeSpot(zmin, zmax, margin = 1.0){
+  let best = null, bestD = -1;
+  for (let t = 0; t < 24; t++){
+    const c = { x: rnd(-WX + margin, WX - margin), y: rnd(-WY + margin, WY - margin) };
+    let d = 99; for (const f of F) if (f.kind === 'hero') d = Math.min(d, Math.hypot(f.x - c.x, f.y - c.y));
+    if (d > bestD) { bestD = d; best = c; }
+  }
+  return { ...best, z: rnd(zmin, zmax) };
+}
+function addHero(spawnIn){
+  const p = freeSpot(-0.3, 0.2, 1.0);
+  const f = addFlower({ kind: 'hero', ...p, s: rnd(1.25, 1.6), outer: 'white',
+    inner: pick(['pink', 'vermilion', 'lilac', 'sky', 'marigold', 'lime']), open: false, s0: spawnIn ? 0 : undefined });
+  if (f && spawnIn) {
+    const s1 = f.ts;
+    f.tw = { t0: performance.now(), delay: 120, dur: 520, fn: (u) => { f.s = s1 * (reduceMotion ? u : easeOutBack(u)); } };
+  }
+  return f;
+}
+function plantLeaves(){
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  const n = Math.min(LEAF_MAX, Math.round(BED_COUNT * 0.22));
+  for (let i = 0; i < n; i++){
+    e.set(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(Math.PI * 2)); q.setFromEuler(e);
+    const s = rnd(0.7, 1.15);
+    m.compose(new THREE.Vector3(rnd(-WX, WX), rnd(-WY, WY), rnd(-1.8, -1.55)), q, new THREE.Vector3(s, s, s));
+    leafMesh.setMatrixAt(i, m);
+    c.copy(COL.lime).multiplyScalar(rnd(0.82, 1.08)); leafMesh.setColorAt(i, c);
+  }
+  leafMesh.count = n; leafMesh.instanceMatrix.needsUpdate = true; leafMesh.instanceColor.needsUpdate = true;
+}
+function plantAll(){
+  F = []; fluff = []; fluffMesh.count = 0;
+  plantBed();
+  for (let i = 0; i < FLOWER_COUNT; i++) addHero(false);
+  plantLeaves();
+  syncButtons();
+}
+
+/* ==================================================================
+   EASING
+   ================================================================== */
+const spring = (v) => 1 - Math.exp(-6.5 * v) * Math.cos(11 * v);          // fast, springy overshoot
+const springSoft = (v) => 1 - Math.exp(-5 * v) * Math.cos(8.5 * v);
+const easeOutBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const easeInOut = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+/* ==================================================================
+   POP!
+   ================================================================== */
+function popFlower(f, { fluffN = rnd(6, 10.99) | 0, loud = 1 } = {}){
+  if (f.tw) return false;
+  if (f.open) { wiggle(f); return false; }
+  f.open = true;
+  const s0 = f.s, s1 = f.base * (1 + GROW_PER_CLICK * clickCount);
+  const rz0 = f.rz, rz1 = f.rz + rnd(-0.6, 0.6);
+  const tx0 = f.tx, ty0 = f.ty, tx1 = rnd(-0.2, 0.2), ty1 = rnd(-0.2, 0.2);
+  sfx(loud);
+  if (reduceMotion){
+    emitFluff(f, 3, true);
+    f.tw = { t0: performance.now(), dur: 520, fn: (u) => { const e = easeInOut(u); f.bloom = e; f.s = s0 + (s1 - s0) * e; },
+             done: () => { f.ts = s1; } };
+    return true;
+  }
+  let puffed = false;
+  f.tw = { t0: performance.now(), dur: POP_MS, fn: (u) => {
+      const A = 0.14;
+      if (u < A){                                           // 1. squash: the kernel flattens, about to burst
+        const k = Math.sin(u / A * Math.PI / 2);
+        f.sq[0] = f.sq[1] = 1 + 0.18 * k; f.sq[2] = 1 - 0.42 * k; f.bloom = 0.05 * k; f.hopZ = -0.06 * k;
+      } else {                                              // 2. burst open with a springy overshoot + hop + twist
+        if (!puffed) { puffed = true; emitFluff(f, fluffN); }
+        const v = (u - A) / (1 - A);
+        f.s = s0 + (s1 - s0) * spring(v);
+        f.bloom = spring(Math.min(1, v * 1.15));
+        const st = Math.exp(-4.5 * v) * Math.sin(v * Math.PI * 3.2);
+        f.sq[0] = f.sq[1] = 1 - 0.1 * st; f.sq[2] = 1 + 0.32 * st;
+        const hop = Math.sin(Math.min(1, v * 1.8) * Math.PI);
+        f.hopZ = hop * 0.85 * f.base; f.hopY = hop * 0.28 * f.base;
+        const e = easeOut(v);
+        f.rz = rz0 + (rz1 - rz0) * e; f.tx = tx0 + (tx1 - tx0) * e; f.ty = ty0 + (ty1 - ty0) * e;
+      }
+    }, done: () => { f.sq = [1, 1, 1]; f.hopZ = f.hopY = 0; f.bloom = 1; f.s = f.ts = s1; } };
+  return true;
+}
+function wiggle(f){
+  if (f.tw) return;
+  sfx(0.5); emitFluff(f, 4, reduceMotion);
+  if (reduceMotion) return;
+  const rz0 = f.rz;
+  f.tw = { t0: performance.now(), dur: 520, fn: (u) => {
+      const w = Math.exp(-5 * u) * Math.sin(u * Math.PI * 4);
+      f.rz = rz0 + w * 0.25; f.hopZ = Math.sin(u * Math.PI) * 0.4 * f.base; f.bloom = 1 + 0.18 * w;
+    }, done: () => { f.hopZ = 0; f.bloom = 1; f.rz = rz0; } };
+}
+
+function onPopRequest(f){
+  if (!f) return;
+  hideHint();
+  clickCount++;
+  const popped = popFlower(f);
+  if (!burstDone){
+    if (popped){
+      for (const g of F) if (g.open && g !== f) g.ts = g.base * (1 + GROW_PER_CLICK * clickCount);   // everything puffs up
+      // popcorn chain: nearby buds catch the heat and pop too, more with every click
+      const n = Math.min(2 + clickCount, 10);
+      F.filter(g => !g.open && !g.tw && g.kind === 'bed')
+        .map(g => ({ g, d: Math.hypot(g.x - f.x, g.y - f.y) })).sort((a, b) => a.d - b.d).slice(0, n)
+        .forEach(({ g }, k) => setTimeout(() => popFlower(g, { fluffN: 3, loud: 0.35 }), 110 + k * rnd(60, 110)));
+      // new buds appear
+      addHero(true);
+      if (Math.random() < 0.8) {
+        const p = { x: rnd(-WX + 0.3, WX - 0.3), y: rnd(-WY + 0.3, WY - 0.3) };
+        const b = addFlower({ kind: 'bed', ...p, z: rnd(-1.0, -0.5), s: rnd(0.8, 1.1), open: false, s0: 0 });
+        if (b) { const s1 = b.ts; b.tw = { t0: performance.now(), delay: 200, dur: 450, fn: (u) => { b.s = s1 * (reduceMotion ? u : easeOutBack(u)); } }; }
+      }
+    }
+    if (clickCount >= CLICKS_TO_BURST) setTimeout(burst, reduceMotion ? 200 : POP_MS * 0.55);
+  }
+  updateUI();
+  syncButtons();
+}
+
+/* ==================================================================
+   THE BIG BURST: flowers spill out over the frame and the page
+   ================================================================== */
+function burst(){
+  if (burstDone) return;
+  burstDone = true;
+  announce('Whoa! The flowers burst out of the frame. Press Reset to start again.');
+  const now = performance.now();
+  if (reduceMotion){                                  // gentle: everything blooms and fades up a little, nothing flies
+    for (const f of F){ if (f.tw) continue; const s0 = f.s, s1 = f.base * 1.12, b0 = f.bloom; f.open = true;
+      f.tw = { t0: now, delay: rnd(0, 300), dur: 900, fn: (u) => { const e = easeInOut(u); f.bloom = b0 + (1 - b0) * e; f.s = s0 + (s1 - s0) * e; },
+               done: () => { f.ts = s1; } }; }
+    updateUI(); syncButtons(); return;
+  }
+  const list = F.slice();
+  for (let k = 0; k < SPILL_EXTRA; k++){
+    const f = addFlower({ kind: 'spill', x: rnd(-WX * 0.8, WX * 0.8), y: rnd(-WY * 0.8, WY * 0.8), z: -0.6, s: rnd(0.85, 1.2), open: false, s0: 0 });
+    if (f) list.push(f);
+  }
+  for (const f of list){
+    const nx = f.x / WX, ny = f.y / WY, d = Math.max(Math.abs(nx), Math.abs(ny));
+    const spill = f.kind === 'spill' || d > 0.9 || Math.random() < 0.03;   // the box stays full; the outer ring tumbles out
+    let tx, ty, tz, ts;
+    if (spill){
+      const ang = f.kind === 'spill' ? rnd(Math.PI * 2) : Math.atan2(f.y, f.x) + rnd(-0.35, 0.35);
+      const cx = Math.cos(ang), cy = Math.sin(ang);
+      const edge = 1 / Math.max(Math.abs(cx) / WX, Math.abs(cy) / WY);
+      const out = Math.pow(Math.random(), 1.1) * (BORDER + 2.6) - 0.25;
+      tx = cx * (edge + out); ty = cy * (edge + out);
+      tz = FRONT_Z + 0.35 + rnd(0, 1.2); ts = f.base * rnd(0.98, 1.25);
+    } else {
+      tx = f.x * 1.03; ty = f.y * 1.03; tz = f.z + rnd(0.5, 1.5); ts = f.base * rnd(1.08, 1.28);
+    }
+    if (f.kind === 'hero' && Math.random() < 0.25){                 // a few fly straight at you, out past the frame edge
+      const k = 1 / Math.max(Math.abs(f.x) / WX, Math.abs(f.y) / WY, 0.35);
+      tx = f.x * k * rnd(1.0, 1.25); ty = f.y * k * rnd(1.0, 1.2); tz = rnd(2.5, 4.5); ts = f.base * rnd(1.35, 1.65); }
+    const x0 = f.x, y0 = f.y, z0 = f.z, s0 = f.s, b0 = f.bloom, rz0 = f.rz, spin = rnd(-1.6, 1.6);
+    const wasOpen = f.open; f.open = true;
+    f.tw = null;
+    f.tw = { t0: now, delay: d * 430 + rnd(0, 280) + (f.kind === 'spill' ? 250 : 0), dur: rnd(1000, 1350),
+      start: () => { if (Math.random() < 0.5) emitFluff(f, 3); if (Math.random() < 0.35) sfx(0.3); },
+      fn: (u) => {
+        const k = springSoft(u);
+        f.x = x0 + (tx - x0) * k; f.y = y0 + (ty - y0) * k; f.z = z0 + (tz - z0) * k;
+        f.s = s0 + (ts - s0) * k;
+        f.bloom = wasOpen ? 1 + 0.2 * Math.sin(Math.min(1, u * 2) * Math.PI) * (1 - u) : b0 + (1 - b0) * spring(Math.min(1, u * 1.3));
+        f.rz = rz0 + spin * easeOut(u);
+        f.hopZ = 0;
+      },
+      done: () => { f.ts = ts; f.bloom = 1; } };
+  }
+  updateUI(); syncButtons();
+}
+
+/* ==================================================================
+   FLUFF PARTICLES
+   ================================================================== */
+const tmpV = new THREE.Vector3();
+function emitFluff(f, n, gentle = false){
+  for (let k = 0; k < n; k++){
+    if (fluff.length >= FLUFF_MAX) fluff.shift();
+    const a = rnd(Math.PI * 2), r = rnd(0.1, 0.55) * f.s;
+    const sp = gentle ? rnd(0.2, 0.5) : rnd(2.0, 4.6) * (0.7 + f.s * 0.3);
+    const cKey = pick([f.c0, f.c0, f.c1, f.c2]);
+    fluff.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, z: f.z + 0.3 * f.s + f.hopZ,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + (gentle ? 0.3 : rnd(1.5, 3.5)), vz: gentle ? 0.2 : rnd(1.5, 4.5),
+      life: 0, max: gentle ? 1.4 : rnd(0.9, 1.5), size: rnd(0.055, 0.11) * (0.8 + f.s * 0.35),
+      col: COL[cKey], g: gentle ? 0 : 10, spin: rnd(-5, 5) });
+  }
+}
+
+/* ==================================================================
+   SOUND (soft felt "pomf", off by default)
+   ================================================================== */
+let soundOn = false, actx = null, lastSfx = 0;
+function sfx(vol = 1){
+  if (!soundOn || !actx) return;
+  const now = actx.currentTime; if (now - lastSfx < 0.035) return; lastSfx = now;
+  const t = now, len = 0.12;
+  const buf = actx.createBuffer(1, actx.sampleRate * len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const n = actx.createBufferSource(); n.buffer = buf;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = rnd(700, 1300); bp.Q.value = 1.2;
+  const o = actx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(rnd(230, 320), t); o.frequency.exponentialRampToValueAtTime(90, t + 0.1);
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28 * vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  n.connect(bp).connect(g); o.connect(g); g.connect(actx.destination);
+  n.start(t); o.start(t); o.stop(t + len + 0.02);
+}
+
+/* ==================================================================
+   INPUT: pointer picking, parallax, gyro, keyboard
+   ================================================================== */
+const proj = new THREE.Vector3();
+function screenOf(f){
+  proj.set(f.x, f.y + f.hopY, f.z + f.hopZ).project(camera);
+  const dist = camera.position.distanceTo(tmpV.set(f.x, f.y, f.z));
+  const pxPerUnit = (innerHeight / 2) / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  return { sx: (proj.x + 1) / 2 * innerWidth, sy: (1 - proj.y) / 2 * innerHeight, r: (f.open ? 0.78 : 0.52) * f.s * pxPerUnit };
+}
+function pickAt(cx, cy){
+  let best = null, bestScore = -1e9;
+  for (const f of F){
+    if (f.s < 0.05) continue;
+    const p = screenOf(f), dd = Math.hypot(p.sx - cx, p.sy - cy);
+    if (dd > Math.max(p.r, 14)) continue;
+    const score = f.z + f.hopZ + (f.open ? 0 : 0.9) - (dd / Math.max(p.r, 14)) * 0.7;
+    if (score > bestScore) { bestScore = score; best = f; }
+  }
+  return best;
+}
+let px = 0, py = 0;
+let gyroAsked = false;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!gyroAsked && e.pointerType === 'touch' && window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
+    gyroAsked = true; DeviceOrientationEvent.requestPermission().catch(() => {});
+  }
+  const f = pickAt(e.clientX, e.clientY);
+  if (f) onPopRequest(f);
+});
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  px = e.clientX / innerWidth - 0.5; py = e.clientY / innerHeight - 0.5;
+  const f = pickAt(e.clientX, e.clientY);
+  hovered = f && !f.open ? f : null;
+  canvas.classList.toggle('can-pop', !!f);
+}, { passive: true });
+addEventListener('deviceorientation', (e) => {
+  if (e.gamma == null) return;
+  px = Math.max(-0.5, Math.min(0.5, e.gamma / 50)); py = Math.max(-0.5, Math.min(0.5, (e.beta - 40) / 50));
+}, { passive: true });
+
+// keyboard: one hidden button per white bud, in reading order
+const kbd = $('kbd'), ring = $('focusRing');
+let focusFlower = null;
+function syncButtons(){
+  const active = document.activeElement && document.activeElement.parentElement === kbd ? [...kbd.children].indexOf(document.activeElement) : -1;
+  const heroes = F.filter(f => f.kind === 'hero').sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const closed = heroes.filter(f => !f.open), list = closed.length ? closed : heroes;
+  kbd.innerHTML = '';
+  list.forEach((f, k) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sr';
+    b.setAttribute('aria-label', f.open ? `Felt flower ${k + 1} of ${list.length}, bloomed. Press to wiggle it.` : `White felt bud ${k + 1} of ${list.length}. Press to pop it.`);
+    b.addEventListener('click', () => { onPopRequest(f); });
+    b.addEventListener('focus', () => { focusFlower = f; ring.style.display = b.matches(':focus-visible') ? 'block' : 'none'; });
+    b.addEventListener('blur', () => { if (focusFlower === f) { focusFlower = null; ring.style.display = 'none'; } });
+    kbd.appendChild(b);
+  });
+  if (active >= 0 && kbd.children.length) kbd.children[Math.min(active, kbd.children.length - 1)].focus();
+}
+
+/* ---------- UI ---------- */
+const live = $('live');
+function announce(t){ live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); }
+function updateUI(){
+  $('countNum').textContent = clickCount;
+  $('bar').style.width = Math.min(100, clickCount / CLICKS_TO_BURST * 100) + '%';
+  if (!burstDone && clickCount > 0) announce(`Pop! ${clickCount} of ${CLICKS_TO_BURST}.`);
+}
+let hintGone = false;
+function hideHint(){ if (!hintGone) { hintGone = true; $('hint').classList.add('gone'); } }
+$('reset').addEventListener('click', () => {
+  clickCount = 0; burstDone = false; hovered = null;
+  plantAll(); updateUI(); announce('Reset. The box is full of fresh buds again.');
+});
+$('sound').addEventListener('click', (e) => {
+  soundOn = !soundOn;
+  e.currentTarget.setAttribute('aria-pressed', String(soundOn));
+  e.currentTarget.textContent = soundOn ? '🔊 Sound' : '🔇 Sound';
+  if (soundOn && !actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (soundOn) { actx.resume(); sfx(0.6); }
+});
+
+/* ---------- camera fit ---------- */
+let camDist = 28;
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fitH = WY + BORDER + 0.9, fitW = WX + BORDER + 0.6;
+  camDist = Math.max(fitH / t, fitW / (t * camera.aspect)) + FRONT_Z;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* ==================================================================
+   MAIN LOOP
+   ================================================================== */
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
+let last = performance.now(), frames = 0, slowAcc = 0, adapted = false;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t = now / 1000; U.uTime.value = t;
+
+  // flowers
+  for (const f of F){
+    const tw = f.tw;
+    if (tw){
+      const start = tw.t0 + (tw.delay || 0);
+      if (now >= start){
+        if (!tw.started){ tw.started = true; tw.start && tw.start(); }
+        const u = Math.min(1, (now - start) / tw.dur);
+        tw.fn(u);
+        if (u >= 1){ f.tw = null; tw.done && tw.done(); }
+      }
+    } else {
+      f.s += (f.ts - f.s) * Math.min(1, dt * 5);
+    }
+    f.glow += ((hovered === f || focusFlower === f ? 1 : 0) - f.glow) * Math.min(1, dt * 10);
+    const sw = reduceMotion ? 0 : 1;
+    const breathe = !f.open && f.kind === 'hero' && !f.tw ? 1 + sw * 0.025 * Math.sin(t * 2.4 + f.sway) : 1;
+    E.set(f.tx + sw * 0.04 * Math.sin(t * f.swaySp + f.sway), f.ty + sw * 0.04 * Math.cos(t * f.swaySp * 0.8 + f.sway), f.rz + sw * 0.03 * Math.sin(t * 0.6 + f.sway));
+    Q.setFromEuler(E);
+    const s = Math.max(1e-4, f.s * breathe);
+    S.set(s * f.sq[0], s * f.sq[1], s * f.sq[2]);
+    P.set(f.x, f.y + f.hopY, f.z + f.hopZ);
+    M.compose(P, Q, S);
+    flowerMesh.setMatrixAt(f.i, M);
+    iMisc.setXYZW(f.i, f.bloom, f.seed, f.innerScale, f.glow);
+  }
+  flowerMesh.count = F.length;
+  shellMeshes.forEach((m, k) => { m.count = F.length; m.visible = k < shellsOn; });
+  flowerMesh.instanceMatrix.needsUpdate = true;
+  iMisc.needsUpdate = true;
+
+  // fluff
+  for (let k = fluff.length - 1; k >= 0; k--){
+    const p = fluff[k];
+    p.life += dt;
+    if (p.life >= p.max){ fluff.splice(k, 1); continue; }
+    p.vy -= p.g * dt; p.vx *= 1 - dt * 0.6; p.vz *= 1 - dt * 0.6;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+  }
+  for (let k = 0; k < fluff.length; k++){
+    const p = fluff[k], u = p.life / p.max;
+    const s = p.size * (u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25) * (u < 0.08 ? u / 0.08 : 1);
+    E.set(p.life * p.spin, p.life * p.spin * 0.7, 0); Q.setFromEuler(E);
+    M.compose(P.set(p.x, p.y, p.z), Q, S.set(s, s, s));
+    fluffMesh.setMatrixAt(k, M); fluffMesh.setColorAt(k, p.col);
+    fAlpha.setX(k, 1 - u * u);
+  }
+  fluffMesh.count = fluff.length;
+  fluffMesh.instanceMatrix.needsUpdate = true;
+  if (fluffMesh.instanceColor) fluffMesh.instanceColor.needsUpdate = true;
+  fAlpha.needsUpdate = true;
+
+  // gentle parallax tilt
+  const cx = px * 1.5, cy = -py * 1.1;
+  camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 3.5);
+  camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 3.5);
+  camera.position.z = camDist;
+  camera.lookAt(0, 0, -0.4);
+
+  // keep the keyboard focus ring on its bud
+  if (focusFlower && ring.style.display === 'block'){
+    const p = screenOf(focusFlower);
+    ring.style.left = p.sx + 'px'; ring.style.top = p.sy + 'px';
+    ring.style.width = ring.style.height = (p.r * 2 + 16) + 'px';
+  }
+
+  renderer.render(scene, camera);
+
+  // adaptive quality: if the first ~2s run slow, drop resolution + fur shells
+  if (!adapted){
+    frames++; slowAcc += dt;
+    if (frames === 120){ adapted = true;
+      if (slowAcc / frames > 1 / 40){ shellsOn = Math.min(shellsOn, 1); dprCap = 1; renderer.setPixelRatio(1); resize(); } }
+  }
+}
+
+plantAll();
+updateUI();
+requestAnimationFrame(tick);
+
+// tiny hook used by automated checks
+window.__felt = { pop: () => { const f = F.find(g => g.kind === 'hero' && !g.open) || F.find(g => !g.open); if (f) onPopRequest(f); return clickCount; },
+                  state: () => ({ clicks: clickCount, burst: burstDone, flowers: F.length, open: F.filter(f => f.open).length }) };
 </script>
 </body>
 </html>
